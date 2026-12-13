@@ -30,18 +30,11 @@ pipeline {
 
         stage('Run Application') {
             steps {
-                echo 'Django app Gunicorn se chala rahe hain...'
+                echo 'Django app systemd se restart kar rahe hain...'
                 sh '''
-                    pkill -f "gunicorn" || true
-                    mkdir -p logs
-                    nohup ./venv/bin/gunicorn notesapp.wsgi:application \
-                        --bind $APP_HOST:$APP_PORT \
-                        --access-logfile logs/access.log \
-                        --error-logfile logs/error.log > /dev/null 2>&1 &
+                    sudo systemctl restart django-notes
                     sleep 3
-                    ps aux | grep gunicorn
-                    tail -n 10 logs/access.log || true
-                    tail -n 10 logs/error.log || true
+                    sudo systemctl status django-notes --no-pager
                 '''
             }
         }
