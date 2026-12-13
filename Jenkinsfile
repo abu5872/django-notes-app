@@ -14,16 +14,6 @@ pipeline {
             }
         }
 
-        stage('Install System Dependencies') {
-            steps {
-                echo 'System dependencies install kar rahe hain...'
-                sh '''
-                    sudo apt update
-                    sudo apt install -y python3-dev default-libmysqlclient-dev build-essential pkg-config
-                '''
-            }
-        }
-
         stage('Install Dependencies') {
             steps {
                 echo 'Python dependencies install kar rahe hain...'
