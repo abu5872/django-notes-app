@@ -14,6 +14,16 @@ pipeline {
             }
         }
 
+        stage('Install System Dependencies') {
+            steps {
+                echo 'System dependencies install kar rahe hain...'
+                sh '''
+                    sudo apt update
+                    sudo apt install -y python3-dev default-libmysqlclient-dev build-essential pkg-config
+                '''
+            }
+        }
+
         stage('Install Dependencies') {
             steps {
                 echo 'Python dependencies install kar rahe hain...'
@@ -23,6 +33,7 @@ pipeline {
                     ./venv/bin/pip install -r requirements.txt
                     ./venv/bin/pip install --upgrade setuptools
                     ./venv/bin/pip install --upgrade gunicorn
+                    ./venv/bin/pip install mysqlclient
                 '''
             }
         }
