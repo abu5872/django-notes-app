@@ -1,15 +1,22 @@
 pipeline {
     agent any
+
+    environment {
+        APP_PORT = "8000"
+        APP_HOST = "0.0.0.0"
+    }
+
     stages {
-        stage('Checkout Code') {
+        stage('Clone Repo') {
             steps {
-                echo 'Checking out code from GitHub...'
-                checkout scm
+                echo 'GitHub se code la rahe hain...'
+                git branch: 'main', url: 'https://github.com/abu5872/django-notes-app.git'
             }
         }
+
         stage('Install Dependencies') {
             steps {
-                echo 'Installing Python dependencies in a virtual environment...'
+                echo 'Python dependencies install kar rahe hain...'
                 sh '''
                     python3 -m venv venv
                     ./venv/bin/pip install --upgrade pip
@@ -19,14 +26,21 @@ pipeline {
                 '''
             }
         }
+
         stage('Run Application') {
             steps {
-                echo 'Starting Django app with Gunicorn...'
+                echo 'Django app Gunicorn se chala rahe hain...'
                 sh '''
                     pkill -f "gunicorn" || true
-                    nohup ./venv/bin/gunicorn notesapp.wsgi:application --bind 0.0.0.0:8000 > app.log 2>&1 &
+                    mkdir -p logs
+                    nohup ./venv/bin/gunicorn notesapp.wsgi:application \
+                        --bind $APP_HOST:$APP_PORT \
+                        --access-logfile logs/access.log \
+                        --error-logfile logs/error.log > /dev/null 2>&1 &
                     sleep 3
                     ps aux | grep gunicorn
+                    tail -n 10 logs/access.log || true
+                    tail -n 10 logs/error.log || true
                 '''
             }
         }
