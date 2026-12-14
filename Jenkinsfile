@@ -2,8 +2,8 @@ pipeline {
     agent any
 
     environment {
-        APP_PORT = "8000"
-        APP_HOST = "0.0.0.0"
+        IMAGE_NAME = "${DOCKERHUB_USER}/django-notes-app"
+        IMAGE_TAG  = "build-${BUILD_NUMBER}"
     }
 
     stages {
@@ -14,27 +14,62 @@ pipeline {
             }
         }
 
-        stage('Install Dependencies') {
+        stage('Build Docker Image') {
             steps {
-                echo 'Python dependencies install kar rahe hain...'
+                echo 'Docker image build kar rahe hain...'
                 sh '''
-                    python3 -m venv venv
-                    ./venv/bin/pip install --upgrade pip
-                    ./venv/bin/pip install -r requirements.txt
-                    ./venv/bin/pip install --upgrade setuptools
-                    ./venv/bin/pip install --upgrade gunicorn
-                    ./venv/bin/pip install mysqlclient
+                    docker build -t $IMAGE_NAME:$IMAGE_TAG -t $IMAGE_NAME:latest .
                 '''
             }
         }
 
-        stage('Run Application') {
+        stage('Push to Docker Hub') {
             steps {
-                echo 'Django app systemd se restart kar rahe hain...'
+                echo 'Docker Hub pe push kar rahe hain...'
+                withCredentials([usernamePassword(
+                    credentialsId: 'dockerhub-cred',
+                    usernameVariable: 'DOCKER_USER',
+                    passwordVariable: 'DOCKER_PASS'
+                )]) {
+                    sh '''
+                        echo "$DOCKER_PASS" | docker login -u "$DOCKER_USER" --password-stdin
+                        docker push $IMAGE_NAME:$IMAGE_TAG
+                        docker push $IMAGE_NAME:latest
+                    '''
+                }
+            }
+        }
+
+        stage('Deploy Dev (Port 8001)') {
+            steps {
+                echo 'Dev environment deploy kar rahe hain...'
                 sh '''
-                    sudo systemctl restart django-notes
-                    sleep 3
-                    sudo systemctl status django-notes --no-pager
+                    docker stop notes-dev  || true
+                    docker rm   notes-dev  || true
+                    docker run -d --name notes-dev -p 8001:8000 \
+                        -e DB_NAME=db.sqlite3 \
+                        -e DB_USER= \
+                        -e DB_PASSWORD= \
+                        -e DB_HOST= \
+                        -e DB_PORT= \
+                        $IMAGE_NAME:$IMAGE_TAG
+                '''
+            }
+        }
+
+        stage('Deploy Staging (Port 8002)') {
+            steps {
+                echo 'Staging environment deploy kar rahe hain...'
+                sh '''
+                    docker stop notes-staging || true
+                    docker rm   notes-staging || true
+                    docker run -d --name notes-staging -p 8002:8000 \
+                        -e DB_NAME=db.sqlite3 \
+                        -e DB_USER= \
+                        -e DB_PASSWORD= \
+                        -e DB_HOST= \
+                        -e DB_PORT= \
+                        $IMAGE_NAME:$IMAGE_TAG
                 '''
             }
         }
