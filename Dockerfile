@@ -1,21 +1,18 @@
-FROM python:3.9
+# ---------- Stage 1: Build ----------
+FROM python:3.10-slim AS builder
 
-WORKDIR /app/backend
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install --no-cache-dir --user -r requirements.txt
 
-COPY requirements.txt /app/backend
-RUN apt-get update \
-    && apt-get upgrade -y \
-    && apt-get install -y gcc default-libmysqlclient-dev pkg-config \
-    && rm -rf /var/lib/apt/lists/*
+# ---------- Stage 2: Runtime ----------
+FROM python:3.10-slim
 
+WORKDIR /app
+COPY --from=builder /root/.local /root/.local
+COPY . .
 
-# Install app dependencies
-RUN pip install mysqlclient
-RUN pip install --no-cache-dir -r requirements.txt
-
-COPY . /app/backend
-
+ENV PATH=/root/.local/bin:$PATH
 EXPOSE 8000
-CMD ["python3", "manage.py", "runserver", "0.0.0.0:8000"]
-#RUN python manage.py migrate
-#RUN python manage.py makemigrations
+
+CMD ["gunicorn", "notesapp.wsgi:application", "--bind", "0.0.0.0:8000"]
